@@ -273,3 +273,5 @@ The proposed Attention Residual U-Net combines:
 * Grad-CAM for model interpretability
 
 The framework achieves strong segmentation accuracy while providing explainable predictions, making it suitable for medical image analysis applications.
+---
+ReadMe is generated usign GPT. Check the important info
