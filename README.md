@@ -1,329 +1,275 @@
+# Brain Tumor Segmentation using Attention Residual U-Net with CBAM and Explainable AI
+
+## Overview
+
+This project implements an advanced deep learning framework for **brain tumor segmentation from MRI images** using an enhanced U-Net architecture. The proposed model integrates **Residual Learning, Attention Mechanisms, CBAM modules, and Deep Supervision** to improve feature extraction, localization accuracy, and segmentation performance.
+
+The main objective is to automatically identify tumor regions from brain MRI scans by learning pixel-level representations and generating accurate binary segmentation masks.
 
 ---
 
-```markdown
-# 🧠 Brain Tumor Segmentation from MRI Images using Attention Residual U-Net
+## Dataset
 
-A deep learning framework for automatic brain tumor segmentation from MRI images using an enhanced U-Net architecture integrating **Residual Learning, CBAM Attention, Attention Gates, Deep Supervision, and Grad-CAM Explainability**.
+The model is trained on the **LGG Brain MRI Segmentation Dataset**.
 
-This project focuses on improving tumor localization accuracy by combining advanced attention mechanisms with encoder-decoder segmentation networks to better capture small pathological regions while suppressing irrelevant background information.
+Dataset characteristics:
 
----
+* **Modality:** Brain MRI images
+* **Task:** Binary semantic segmentation
+* **Input:** MRI images (`.tif`)
+* **Output:** Tumor segmentation masks (`.tif`)
+* **Image resolution:** Resized to 256×256 during preprocessing
 
-## 📌 Overview
+The dataset preparation pipeline:
 
-Accurate brain tumor segmentation from MRI scans is a challenging task due to:
-
-- Complex tumor appearance and shape variations
-- Low contrast between tumor and surrounding tissues
-- Severe class imbalance between tumor and background pixels
-- Limited availability of annotated medical images
-
-To address these challenges, this project proposes an enhanced U-Net-based segmentation pipeline with multiple improvements:
-
-- Residual convolutional blocks for improved feature learning
-- CBAM attention modules for adaptive feature refinement
-- Attention gates for selective skip connections
-- Deep supervision for improved optimization
-- Grad-CAM visualization for model interpretability
+* Automatically searches image-mask pairs.
+* Removes invalid samples.
+* Filters low-information masks.
+* Keeps informative tumor samples while preserving a limited number of healthy MRI slices to reduce class imbalance.
 
 ---
 
-# 🏗️ Proposed Architecture
+# Data Preprocessing and Augmentation
 
-The proposed model is an enhanced Attention Residual U-Net:
+A custom PyTorch Dataset class is developed for loading MRI images and masks.
 
-```
+Training augmentation includes:
 
-MRI Image
-|
-↓
-Residual Encoder
-|
-↓
-CBAM Attention Refinement
-|
-↓
-Bottleneck Feature Extraction
-|
-↓
-Attention-Guided Decoder
-|
-↓
-Deep Supervision Outputs
-|
-↓
-Tumor Segmentation Mask
+* Horizontal flipping
+* Vertical flipping
+* Rotation
+* Random resized cropping
+* Brightness and contrast variation
+* Additional intensity transformations
 
-```
+These augmentations improve model robustness and reduce overfitting by increasing training data diversity.
 
 ---
 
-# 🔬 Model Components
+# Proposed Model Architecture
+
+The proposed architecture is an enhanced version of U-Net called:
+
+## Attention Residual U-Net
+
+The network consists of four main components:
+
+---
 
 ## 1. Residual Blocks
 
-Instead of conventional convolution blocks, residual connections are used:
-
-- Improve gradient propagation
-- Enable deeper feature extraction
-- Reduce training difficulties in deep networks
+Instead of conventional convolution blocks, residual blocks are used in encoder and decoder stages.
 
 Each residual block contains:
 
-- Two 3×3 convolutions
-- Batch normalization
-- ReLU activation
-- Shortcut connection
+* Two 3×3 convolution layers
+* Batch normalization
+* ReLU activation
+* Shortcut connection
 
+Residual connections improve:
+
+* Gradient propagation
+* Training stability
+* Feature preservation
+* Deep network optimization
 
 ---
 
 ## 2. CBAM Attention Module
 
-Convolutional Block Attention Module (CBAM) is applied to encoder feature maps before skip connections.
+The **Convolutional Block Attention Module (CBAM)** is applied to encoder feature maps before skip connections.
 
-CBAM consists of:
+CBAM contains two sequential attention mechanisms:
 
 ### Channel Attention
 
-Learns which feature channels contain important information.
+Learns which feature channels contain the most important information.
+
+It uses:
+
+* Adaptive average pooling
+* Adaptive max pooling
+* Fully connected layers
 
 ### Spatial Attention
 
-Learns where important regions exist in the image.
+Learns important spatial locations by analyzing feature map regions.
 
-CBAM helps the model focus on meaningful anatomical and pathological features.
+The combination enables the network to focus on:
+
+* Tumor-related features
+* Important anatomical regions
+* Relevant MRI structures
 
 ---
 
-## 3. Attention Gates
+## 3. Attention Gate
 
-Attention gates are integrated into skip connections.
+Attention gates are incorporated into skip connections.
 
-Unlike standard U-Net where all encoder features are directly transferred, attention gates selectively filter encoder information based on decoder context.
+The attention mechanism combines:
 
-Benefits:
+* Encoder feature maps
+* Decoder gating signals
 
-- Suppresses irrelevant background regions
-- Enhances tumor-related features
-- Improves segmentation precision
+The generated attention coefficients suppress irrelevant background information and selectively transfer important tumor-related features to the decoder.
+
+This improves:
+
+* Tumor localization
+* Boundary detection
+* Segmentation precision
 
 ---
 
 ## 4. Deep Supervision
 
-The model generates multiple segmentation outputs from different decoder levels.
+The model produces additional intermediate segmentation outputs during decoding.
 
-Advantages:
+Deep supervision helps:
 
-- Provides additional training signals
-- Improves convergence
-- Encourages better intermediate feature learning
-
----
-
-# 📂 Dataset Processing Pipeline
-
-The pipeline includes:
-
-## Data Preparation
-
-- MRI image-mask pairing
-- Automated dataset indexing
-- Mask validation
-
-## Quality Control
-
-Samples are categorized based on tumor pixel distribution:
-
-- Empty masks (no tumor)
-- Tiny tumor regions
-- Informative tumor masks
-
-To reduce class imbalance:
-
-- All informative tumor masks are retained
-- Only a limited number of empty masks are included
-
+* Improve gradient flow
+* Stabilize training
+* Encourage meaningful feature learning at different scales
 
 ---
 
-# 🧪 Data Augmentation
+# Training Strategy
 
-To improve model robustness, the following transformations are applied:
+The model is trained using:
 
-- Horizontal flipping
-- Vertical flipping
-- Rotation
-- Random resized cropping
-- Brightness and contrast adjustment
-- Gaussian blur
+## Optimizer
 
-All augmentations preserve image-mask consistency.
+AdamW optimizer
 
----
+Parameters:
 
-# ⚙️ Training Strategy
+* Learning rate: 3e-5
+* Weight decay: 1e-4
 
-## Optimization
+## Learning Rate Scheduling
 
-Optimizer:
+A two-stage scheduling strategy is applied:
 
-- AdamW
+1. Warm-up phase:
 
-Learning rate strategy:
+   * First 5 epochs
+   * Gradually increases learning rate
 
-- Warm-up scheduling
-- Reduce learning rate on plateau
+2. ReduceLROnPlateau:
 
-## Validation
+   * Monitors validation Dice score
+   * Reduces learning rate when improvement stops
 
-The model is evaluated using:
+## Regularization
 
-- 5-Fold Cross Validation
-
-This provides a more reliable estimation of generalization performance compared with a single train-test split.
+Early stopping is used to prevent overfitting.
 
 ---
 
-# 📊 Performance
+# Cross Validation
 
-The model achieved:
+A **5-Fold Cross Validation** strategy is implemented.
 
-| Metric | Value |
-|---|---:|
-| Mean Dice Score | 0.8714 |
-| Dice Standard Deviation | 0.0173 |
+For each fold:
 
-Fold-wise Dice Scores:
+* Training data and validation data are separated.
+* The model is trained independently.
+* Performance is evaluated on unseen validation samples.
 
-| Fold | Dice |
-|---|---:|
-| Fold 1 | 0.8831 |
-| Fold 2 | 0.8876 |
-| Fold 3 | 0.8399 |
-| Fold 4 | 0.8806 |
-| Fold 5 | 0.8659 |
+This provides a more reliable estimation of model generalization.
 
 ---
 
-# 🔍 Explainability with Grad-CAM
+# Loss Functions and Evaluation Metrics
 
-To improve model transparency, Grad-CAM is applied to visualize the regions influencing segmentation decisions.
+The training objective combines multiple segmentation losses:
 
-The generated heatmaps help answer:
+## Dice Loss
 
-> "Which regions of the MRI scan are driving the model prediction?"
+Optimizes overlap between predicted and ground truth tumor regions.
 
-This provides additional interpretability for clinical AI applications.
+## Focal Loss
 
----
+Handles class imbalance by focusing on difficult pixels.
 
-# 🛠️ Technologies
+## Combined Loss
 
-## Deep Learning
-
-- PyTorch
-- Torchvision
-
-## Image Processing
-
-- OpenCV
-- Albumentations
-
-## Data Science
-
-- NumPy
-- Pandas
-- Scikit-learn
-
-## Visualization
-
-- Matplotlib
+The final loss combines Dice and Focal loss to improve segmentation performance, especially for small tumor regions.
 
 ---
 
-# 📁 Project Structure
+Evaluation metrics:
 
-```
-
-Brain-Tumor-Segmentation/
-│
-├── BrainTumorSegmentation.ipynb
-│
-├── README.md
-│
-├── requirements.txt
-│
-└── results/
-├── predictions/
-├── segmentation_masks/
-└── gradcam_visualizations/
-
-````
+* Dice Score
+* Intersection over Union (IoU)
+* Sensitivity (Recall)
+* Specificity
+* Validation loss
 
 ---
 
-# 🚀 How to Run
+# Experimental Results
 
-## Install dependencies
+Five-fold cross-validation results:
 
-```bash
-pip install -r requirements.txt
-````
+| Fold   | Dice Score |
+| ------ | ---------- |
+| Fold 1 | 0.8831     |
+| Fold 2 | 0.8876     |
+| Fold 3 | 0.8399     |
+| Fold 4 | 0.8806     |
+| Fold 5 | 0.8659     |
 
-## Run notebook
+Overall performance:
 
-```bash
-jupyter notebook BrainTumorSegmentation.ipynb
-```
+* Mean Dice Score: **0.8714**
+* Standard Deviation: **0.0173**
 
----
-
-# 🎯 Key Contributions
-
-This project demonstrates:
-
-✅ Attention-enhanced medical image segmentation
-✅ Residual learning for robust feature extraction
-✅ Attention-guided skip connections
-✅ Explainable AI for medical imaging
-✅ Robust evaluation using cross-validation
+The results demonstrate stable segmentation performance across different validation splits.
 
 ---
 
-# 📚 Future Improvements
+# Explainability using Grad-CAM
 
-Potential extensions:
+To improve model interpretability, Grad-CAM is implemented.
 
-* Vision Transformer based segmentation
-* Self-supervised pretraining on MRI datasets
-* Multi-modal MRI fusion (T1, T2, FLAIR)
-* External clinical validation
-* Deployment as a clinical decision support system
+Grad-CAM generates visual explanations by:
+
+* Extracting intermediate feature activations.
+* Computing gradients with respect to the target layer.
+* Producing heatmaps showing influential image regions.
+
+This allows visualization of areas that contribute most to the segmentation decision and improves transparency in medical AI applications.
 
 ---
 
-# 👤 Author
+# Technologies and Libraries
 
-**Shayan Rokhva**
+Main frameworks and libraries:
 
-Research Interests:
+* Python
+* PyTorch
+* Torchvision
+* OpenCV
+* Albumentations
+* NumPy
+* Scikit-learn
+* Matplotlib
 
-* Medical AI
-* Deep Learning
-* Computer Vision
-* Biomedical Image Analysis
-* Explainable AI
+---
 
-GitHub: [Your GitHub Link]
+# Summary
 
-Google Scholar: [Your Scholar Link]
+This project presents a robust deep learning framework for brain tumor segmentation using MRI images.
 
-```
+The proposed Attention Residual U-Net combines:
 
+* Residual learning for improved optimization
+* CBAM for adaptive feature attention
+* Attention Gates for focused skip connections
+* Deep supervision for enhanced learning
+* Grad-CAM for model interpretability
 
-
-این سه تصویر ارزش README را چند برابر می‌کند.
-```
+The framework achieves strong segmentation accuracy while providing explainable predictions, making it suitable for medical image analysis applications.
